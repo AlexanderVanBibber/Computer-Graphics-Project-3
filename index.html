@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Project 3: Textured Model Viewer</title>
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #26262b;
+                 font: 14px/1.4 system-ui, sans-serif; color: #eee; }
+    #canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+
+    /* Header: title, names, project info, and how to interact */
+    #page-header { position: absolute; top: 0; left: 0; right: 0; box-sizing: border-box;
+                   padding: 10px 16px; background: rgba(0, 0, 0, 0.65);
+                   max-height: 40vh; overflow-y: auto; }
+    #page-header h1 { margin: 0; font-size: 20px; }
+    #page-header .authors { margin: 2px 0 8px; font-size: 13px; color: #bbb; }
+    #page-header .columns { display: flex; flex-wrap: wrap; gap: 8px 32px; }
+    #page-header .columns > section { flex: 1 1 280px; }
+    #page-header h2 { margin: 0 0 2px; font-size: 14px; color: #9cf; }
+    #page-header p, #page-header ul { margin: 0; font-size: 12px; }
+    #page-header ul { padding-left: 18px; }
+
+    /* Controls panel sits below the header */
+    #panel { position: absolute; top: 150px; left: 12px; padding: 10px 12px; min-width: 220px;
+             background: rgba(0, 0, 0, 0.55); border-radius: 6px; }
+    #panel label { display: block; margin-bottom: 6px; }
+    #panel .hint { margin-top: 8px; font-size: 12px; color: #bbb; }
+    #panel .credits { margin-top: 6px; max-width: 260px; font-size: 11px; color: #999; }
+    #panel .credits a { color: #9cf; }
+    #status { margin-top: 6px; font-size: 12px; color: #9cf; }
+    #error { position: absolute; inset: 0; margin: auto; width: min(560px, 90%); height: fit-content;
+             padding: 16px; background: #5a1d1d; border: 1px solid #c44; border-radius: 6px;
+             white-space: pre-wrap; font-family: ui-monospace, monospace; }
+    #panel { width: 300px; max-height: calc(100vh - 175px); overflow-y: auto; }
+    #controls fieldset { margin: 6px 0; padding: 4px 8px 6px; border: 1px solid #555; border-radius: 4px; }
+    #controls legend { padding: 0 4px; font-size: 12px; color: #9cf; }
+    #controls .row { display: grid; grid-template-columns: 95px 1fr 38px; gap: 6px;
+                    align-items: center; margin: 2px 0; font-size: 12px; }
+    #controls .row.wide > :nth-child(2) { grid-column: 2 / 4; justify-self: start; }
+    #controls .row.wide select, #controls .row.wide input[type=file] { justify-self: stretch; min-width: 0; }
+    #controls output { font-size: 11px; color: #bbb; text-align: right; }
+  </style>
+</head>
+<body>
+  <canvas id="canvas"></canvas>
+
+  <header id="page-header">
+    <h1>Project 3</h1>
+    <p class="authors">By Alex VanBibber</p>
+    <div class="columns">
+      <section>
+        <h2>About this project</h2>
+        <p>
+          Describe your project here: the models, your lighting model, and
+          your artistic shader effect.
+        </p>
+      </section>
+    </div>
+  </header>
+
+  <div id="panel">
+    <label>
+      Model
+      <select id="model-select">
+        <option value="spot" selected>Spot the cow</option>
+        <option value="teapot">Utah teapot</option>
+      </select>
+    </label>
+    <button id="reset-view" type="button">Reset view</button>
+    <div id="status"></div>
+    <div class="hint">Drag: orbit · Shift/right-drag: pan · Wheel: zoom · R: reset</div>
+    <div class="credits">
+      Spot: Keenan Crane, public domain
+      (<a href="https://www.cs.cmu.edu/~kmcrane/Projects/ModelRepository/" target="_blank" rel="noopener">model repository</a>).<br>
+      Teapot and bricks: Univ. of Utah
+      <a href="https://graphics.cs.utah.edu/courses/cs4600/fall2026/?prj=4" target="_blank" rel="noopener">CS 4600</a>
+      (Cem Yuksel); Martin Newell's 1975 Utah teapot.
+    </div>
+
+    <div id="controls"></div>
+    
+  </div>
+
+  <div id="error" hidden></div>
+
+  <!-- gl-matrix is a classic script: it runs first and creates the global `glMatrix`.
+       Module scripts (below) always run after classic scripts like this one. -->
+  <script src="lib/gl-matrix-min.js"></script>
+  <script type="module" src="main.js"></script>
+</body>
+</html>
