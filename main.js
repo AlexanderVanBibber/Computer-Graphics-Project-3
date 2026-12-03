@@ -12,11 +12,12 @@ import {
 
 const { mat3, mat4 } = glMatrix;
 
-import { ui, buildControls, hexToRgb } from './controls.js';
+import { ui, buildControls, buildTab2, buildTab3, setupTabs, hexToRgb } from './controls.js';
 
 const MODELS = {
   spot:   { obj: 'models/spot.obj',   texture: 'Spot' },
   teapot: { obj: 'models/teapot.obj', texture: 'Bricks' },
+  gemstones: { obj: 'models/model_obj.obj'}
 };
 
 // name shown in the dropdowns -> image URL. Add more files here to offer more textures.
@@ -97,7 +98,10 @@ async function main() {
   // with a missing texture (the classic "black model" bug).
   const modelSelect = document.getElementById('model-select');
 
-  buildControls(document.getElementById('controls'));
+buildControls(document.getElementById('controls'));
+buildTab2(document.getElementById('controls-2'));
+buildTab3(document.getElementById('controls-3'));
+setupTabs();
 
   const texASelect = document.getElementById('tex-a');
   const texBSelect = document.getElementById('tex-b');
@@ -151,7 +155,7 @@ async function loadModel(name) {
 
   const [objText, tex] = await Promise.all([
   loadText(files.obj),
-  getTexture(files.texture),
+  files.texture ? getTexture(files.texture) : null,
   ]);
 
   if (loadId !== latestLoadId) return;

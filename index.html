@@ -33,15 +33,24 @@
              padding: 16px; background: #5a1d1d; border: 1px solid #c44; border-radius: 6px;
              white-space: pre-wrap; font-family: ui-monospace, monospace; }
     #panel { width: 300px; max-height: calc(100vh - 175px); overflow-y: auto; }
-    #controls fieldset { margin: 6px 0; padding: 4px 8px 6px; border: 1px solid #555; border-radius: 4px; }
-    #controls legend { padding: 0 4px; font-size: 12px; color: #9cf; }
-    #controls .row { display: grid; grid-template-columns: 95px 1fr 38px; gap: 6px;
-                    align-items: center; margin: 2px 0; font-size: 12px; }
-    #controls .row.wide > :nth-child(2) { grid-column: 2 / 4; justify-self: start; }
-    #controls .row.wide select, #controls .row.wide input[type=file] { justify-self: stretch; min-width: 0; }
-    #controls output { font-size: 11px; color: #bbb; text-align: right; }
+    #tabs { display: flex; gap: 2px; margin: 10px 0 0; }
+    #tabs button { flex: 1; padding: 4px 6px; font: inherit; font-size: 12px; color: #ccc;
+                  background: #333; border: 1px solid #555; border-bottom: none;
+                  border-radius: 4px 4px 0 0; cursor: pointer; }
+    #tabs button[aria-selected="true"] { background: #4a4a55; color: #fff; }
+    .tab-page { border-top: 1px solid #555; padding-top: 4px; }
+
+    #panel .controls fieldset { margin: 6px 0; padding: 4px 8px 6px; border: 1px solid #555; border-radius: 4px; }
+    #panel .controls legend { padding: 0 4px; font-size: 12px; color: #9cf; }
+    #panel .controls .row { display: grid; grid-template-columns: 95px 1fr 38px; gap: 6px;
+                            align-items: center; margin: 2px 0; font-size: 12px; }
+    #panel .controls .row.wide > :nth-child(2) { grid-column: 2 / 4; justify-self: start; }
+    #panel .controls .row.wide select,
+    #panel .controls .row.wide input[type=file] { justify-self: stretch; min-width: 0; }
+    #panel .controls output { font-size: 11px; color: #bbb; text-align: right; }
   </style>
 </head>
+
 <body>
   <canvas id="canvas"></canvas>
 
@@ -61,15 +70,26 @@
 
   <div id="panel">
     <label>
-      Model
-      <select id="model-select">
-        <option value="spot" selected>Spot the cow</option>
-        <option value="teapot">Utah teapot</option>
-      </select>
+    Model
+    <select id="model-select">
+      <option value="spot" selected>Spot the cow</option>
+      <option value="teapot">Utah teapot</option>
+    </select>
     </label>
     <button id="reset-view" type="button">Reset view</button>
     <div id="status"></div>
     <div class="hint">Drag: orbit · Shift/right-drag: pan · Wheel: zoom · R: reset</div>
+
+    <nav id="tabs" role="tablist">
+      <button type="button" role="tab" data-tab="tab1">Lighting</button>
+      <button type="button" role="tab" data-tab="tab2">Tab 2</button>
+      <button type="button" role="tab" data-tab="tab3">Tab 3</button>
+    </nav>
+
+    <section id="tab1" class="tab-page" role="tabpanel"><div id="controls" class="controls"></div></section>
+    <section id="tab2" class="tab-page" role="tabpanel" hidden><div id="controls-2" class="controls"></div></section>
+    <section id="tab3" class="tab-page" role="tabpanel" hidden><div id="controls-3" class="controls"></div></section>
+
     <div class="credits">
       Spot: Keenan Crane, public domain
       (<a href="https://www.cs.cmu.edu/~kmcrane/Projects/ModelRepository/" target="_blank" rel="noopener">model repository</a>).<br>

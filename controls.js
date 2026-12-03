@@ -102,3 +102,34 @@ export function buildControls(container) {
   slider(g, 'spAngle', 'Cone angle °', 5, 60, 1, 25);
   slider(g, 'spSoft', 'Edge softness °', 0, 20, 1, 8);
 }
+
+export let activeTab = 'tab1';   // other modules can read this to see which tab is showing
+
+export function buildTab2(container) {
+  const g = group(container, 'Tab 2');
+  // Use the same helpers as tab 1, for example:
+  // slider(g, 'myValue', 'My value', 0, 1, 0.01, 0.5);
+  // checkbox(g, 'myToggle', 'My toggle', false);
+  const note = document.createElement('p');
+  note.textContent = 'Controls for tab 2 go here.';
+  g.append(note);
+}
+
+export function buildTab3(container) {
+  const g = group(container, 'Tab 3');
+  const note = document.createElement('p');
+  note.textContent = 'Controls for tab 3 go here.';
+  g.append(note);
+}
+
+export function setupTabs() {
+  const buttons = document.querySelectorAll('#tabs [role=tab]');
+  const pages = document.querySelectorAll('.tab-page');
+  function show(id) {
+    activeTab = id;
+    buttons.forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === id)));
+    pages.forEach((p) => { p.hidden = p.id !== id; });
+  }
+  buttons.forEach((b) => b.addEventListener('click', () => show(b.dataset.tab)));
+  show('tab1');
+}
