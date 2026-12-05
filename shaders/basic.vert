@@ -6,6 +6,12 @@
 layout(location = 0) in vec3 aPosition;
 layout(location = 1) in vec3 aNormal;
 layout(location = 2) in vec2 aTexCoord;
+layout(location = 3) in vec3 aBary;
+layout(location = 4) in vec4 aExtra;
+layout(location = 5) in vec3 aTriIds;
+out vec3 vBary;
+out vec4 vExtra;
+flat out vec3 vTriIds;
 
 uniform mat4 uModel;         // object space -> world space
 uniform mat4 uView;          // world space  -> camera (view) space
@@ -24,4 +30,7 @@ void main() {
   vWorldPosition = worldPosition.xyz;
 
   gl_Position = uProjection * uView * worldPosition;
+
+  vBary = aBary; vExtra = aExtra; vTriIds = aTriIds;
+
 }
