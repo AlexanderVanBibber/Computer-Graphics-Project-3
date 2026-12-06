@@ -8,6 +8,7 @@ uniform float uGemFlat;
 uniform float uGemReflect;
 uniform float uGemBright;
 uniform float uGemGlint;
+uniform float uGemOpacity;
 
 // What a ray leaving the stone sees: the floor if it points down and hits it, else the studio
 vec3 sceneLookup(vec3 origin, vec3 dir) {
@@ -55,12 +56,14 @@ void main() {
   }
   refracted *= pow(uGemColor, vec3(1.0 + 0.5 * float(bounces)));
 
-  vec3 col = mix(refracted * uGemBright, reflected, clamp(fres * uGemReflect, 0.0, 1.0));
+  vec3 body = mix(refracted * uGemBright, reflected, clamp(fres * uGemReflect, 0.0, 1.0));
+  vec3 glints = uGemGlint * ltGlints(N, V);
+  if (uMirror < 0.5) glints += uGemGlint * litColor(N, V, vec3(0.0));
 
-  // Sharp glints: the colored cluster always; your tab 1 scene lights only on the real copy
-  col += uGemGlint * ltGlints(N, V);
-  if (uMirror < 0.5) col += uGemGlint * litColor(N, V, vec3(0.0));
+  // Clear through the middle of a facet, solid at grazing angles
+  float alpha = mix(uGemOpacity, 1.0, clamp(fres * uGemReflect, 0.0, 1.0));
 
-  col = 1.0 - exp(-1.6 * col);
-  fragColor = vec4(col, 1.0);
+  body   = 1.0 - exp(-1.6 * body);
+  glints = 1.0 - exp(-1.6 * glints);
+  fragColor = vec4(body * alpha + glints, alpha);      // premultiplied alpha: glints stay bright
 }

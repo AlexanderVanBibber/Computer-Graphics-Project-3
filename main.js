@@ -10,14 +10,18 @@ import {
   OrbitCamera,
 } from './helpers.js';
 
-const { mat3, mat4 } = glMatrix;
+import { ui, buildControls, buildTab2, buildTab3, setupTabs, activeTab,
+         hexToRgb, randomizeControls } from './controls.js';
 
-import { ui, buildControls, buildTab2, buildTab3, setupTabs, activeTab, hexToRgb } from './controls.js';
+const { mat3, mat4, vec3 } = glMatrix;
+
+let emptyVao = null;
 
 const MODELS = {
   spot:   { obj: 'models/spot.obj',   texture: 'Spot' },
   teapot: { obj: 'models/teapot.obj', texture: 'Bricks' },
-  gemstones: { obj: 'models/model_obj.obj'}
+  diamond1: { obj: 'models/diamond_01.obj'},
+  diamond2: {obj: 'models/diamond_02.obj'},
 };
 
 // name shown in the dropdowns -> image URL. Add more files here to offer more textures.
@@ -76,6 +80,7 @@ const GEM_ENV_PARAMS = {
   uLtCount: 'ltCount', uLtAz: 'ltAz', uLtEl: 'ltEl', uLtSpread: 'ltSpread', uLtSize: 'ltSize',
   uLtBright: 'ltBright', uLtHue: 'ltHue', uLtTwinkle: 'ltTwinkle',
   uPlaneOn: 'planeOn', uPlaneY: 'planeY', uPlaneColor: 'planeColor', uPlaneReflect: 'planeReflect',
+  uBgMode: 'bgMode', uBgTop: 'bgTop', uBgBottom: 'bgBottom', uBgBright: 'bgBright',
 };
 
 // direction TOWARD a light, from azimuth/elevation in degrees
@@ -125,6 +130,8 @@ const EFFECTS = {
             uGemReflect: 'gemReflect', uGemBright: 'gemBright', uGemGlint: 'gemGlint' } },
   plane: { frag: 'shaders/plane.frag', useCommon: true, includes: ['shaders/gemenv.glsl'],
   params: { ...GEM_ENV_PARAMS } },
+  bg: { frag: 'shaders/bg.frag', vert: 'shaders/fullscreen.vert', useCommon: true,
+      includes: ['shaders/gemenv.glsl'], params: { ...GEM_ENV_PARAMS } },
 };
 
 const effectPrograms = {};
@@ -136,7 +143,8 @@ async function initEffects(vertexSource) {
       const extras = await Promise.all((e.includes ?? []).map((p) => loadText(p)));
       let src = await loadText(e.frag);
       if (e.useCommon) src = common + '\n' + extras.join('\n') + '\n' + src;
-      const program = createProgram(gl, vertexSource, src);
+      const vs = e.vert ? await loadText(e.vert) : vertexSource;
+      const program = createProgram(gl, vs, src);
       effectPrograms[name] = {
         program, params: e.params,
         u: getUniforms(gl, program, [...COMMON_UNIFORMS, ...Object.keys(e.params)]),
@@ -167,6 +175,56 @@ function setEffectUniforms(fx) {
   }
 }
 
+// Is the point under the cursor on the model? Casts a ray through the pixel and
+// tests it against the model's bounding box.
+function clickHitsModel(clientX, clientY) {
+  if (!currentModel || !currentModel.bounds) return false;
+  const rect = gl.canvas.getBoundingClientRect();
+  const x = ((clientX - rect.left) / rect.width) * 2 - 1;
+  const y = 1 - ((clientY - rect.top) / rect.height) * 2;
+
+  const aspect = gl.canvas.width / gl.canvas.height;
+  const proj = mat4.perspective(mat4.create(), FIELD_OF_VIEW, aspect, 0.05, 100);
+  const viewProj = mat4.multiply(mat4.create(), proj, camera.getViewMatrix());
+  const inv = mat4.invert(mat4.create(), viewProj);
+  const near = vec3.transformMat4(vec3.create(), [x, y, -1], inv);
+  const far  = vec3.transformMat4(vec3.create(), [x, y,  1], inv);
+  const dir = vec3.normalize(vec3.create(), vec3.subtract(vec3.create(), far, near));
+
+  // ray vs axis-aligned box ("slab" test)
+  const { min, max } = currentModel.bounds;
+  let t0 = 0, t1 = Infinity;
+  for (let i = 0; i < 3; i++) {
+    if (Math.abs(dir[i]) < 1e-8) {
+      if (near[i] < min[i] || near[i] > max[i]) return false;
+      continue;
+    }
+    let a = (min[i] - near[i]) / dir[i], b = (max[i] - near[i]) / dir[i];
+    if (a > b) [a, b] = [b, a];
+    t0 = Math.max(t0, a);
+    t1 = Math.min(t1, b);
+    if (t0 > t1) return false;
+  }
+  return true;
+}
+
+// A click is a quick press and release with almost no movement. Anything else
+// is an orbit/pan drag and is left to the camera.
+function setupClickToRandomize(canvas) {
+  let down = null;
+  canvas.addEventListener('pointerdown', (e) => {
+    down = { x: e.clientX, y: e.clientY, t: performance.now(), ok: e.button === 0 && !e.shiftKey };
+  });
+  canvas.addEventListener('pointerup', (e) => {
+    const d = down;
+    down = null;
+    if (!d || !d.ok) return;
+    if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 5) return;   // it was a drag
+    if (performance.now() - d.t > 400) return;                      // held too long
+    if (clickHitsModel(e.clientX, e.clientY)) randomizeControls(activeTab);
+  });
+}
+
 // -----------------------------------------------------------------------------
 // Startup
 // -----------------------------------------------------------------------------
@@ -179,7 +237,8 @@ async function main() {
   const canvas = document.getElementById('canvas');
   gl = getWebGL2Context(canvas);
   gl.enable(gl.DEPTH_TEST);
-  planeModel = uploadModel(makePlaneMesh(8));
+  emptyVao = gl.createVertexArray();      // the background draws with no vertex buffers
+  planeModel = uploadModel(makePlaneMesh(60));
   // Back-face culling stays OFF: the teapot has open edges (around the lid and
   // spout), and culling would make the inside of those openings disappear.
 
@@ -187,6 +246,7 @@ async function main() {
   await initEffects(vertexSource);
   camera = new OrbitCamera(canvas);
 
+  setupClickToRandomize(canvas);
   // Step 2: load the first model. `await` pauses main() here until the OBJ
   // file AND its texture image have both arrived, so render() never runs
   // with a missing texture (the classic "black model" bug).
@@ -196,6 +256,20 @@ async function main() {
   buildTab2(document.getElementById('controls-2'));
   buildTab3(document.getElementById('controls-3'));
   setupTabs();
+
+  const panel = document.getElementById('panel');
+  const toggle = document.getElementById('toggle-panel');
+
+  function setControlsHidden(hidden) {
+    panel.hidden = hidden;
+    toggle.textContent = hidden ? 'Show controls' : 'Hide controls';
+  }
+  
+  toggle.addEventListener('click', () => setControlsHidden(!panel.hidden));
+  window.addEventListener('keydown', (e) => {
+    const typing = /INPUT|SELECT|TEXTAREA/.test(e.target.tagName);   // don't hijack keys used by a focused control
+    if (e.key.toLowerCase() === 'h' && !typing) setControlsHidden(!panel.hidden);
+  });
 
   const texASelect = document.getElementById('tex-a');
   const texBSelect = document.getElementById('tex-b');
@@ -314,6 +388,16 @@ async function loadModel(name) {
   const newModel = uploadModel(expandMesh(mesh));
   if (currentModel) deleteModel(currentModel);
   currentModel = newModel;
+
+  const pos = mesh.positions, min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < pos.length; i += 3) {
+    for (let k = 0; k < 3; k++) {
+      min[k] = Math.min(min[k], pos[i + k]);
+      max[k] = Math.max(max[k], pos[i + k]);
+    }
+  }
+  currentModel.bounds = { min, max };
+
   textureA = tex;
   document.getElementById('tex-a').value = files.texture;
   camera.reset();
@@ -469,11 +553,11 @@ function drawMesh(m) {
 }
 
 function drawGemScene(timeMs) {
+  drawBackground(timeMs);
   const identity = mat4.create();
   if (ui.planeOn) {
     // 1. mirrored copy of the gems, below the floor
-    useEffect(effectPrograms.gem, timeMs, mirrorMatrix(ui.planeY), 1);
-    drawMesh(currentModel);
+    drawGems(timeMs, mirrorMatrix(ui.planeY), 1);   // in place of the mirrored useEffect + drawMesh
 
     // 2. the floor, semi-transparent so the mirrored gems show through
     gl.enable(gl.BLEND);
@@ -484,6 +568,45 @@ function drawGemScene(timeMs) {
     gl.disable(gl.BLEND);
   }
   // 3. the real gems
-  useEffect(effectPrograms.gem, timeMs, identity, 0);
+  drawGems(timeMs, identity, 0);
+}
+
+function drawBackground(timeMs) {
+  const fx = effectPrograms.bg;
+  if (!fx) return;
+  gl.disable(gl.DEPTH_TEST);            // the background never hides anything
+  gl.depthMask(false);
+  gl.useProgram(fx.program);
+  setCommonUniforms(fx.u, timeMs);      // supplies uView, uProjection, uTime
+  setLightingUniforms(fx.u, timeMs);    // supplies uCameraPos
+  setEffectUniforms(fx);
+  gl.bindVertexArray(emptyVao);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  gl.bindVertexArray(null);
+  gl.depthMask(true);
+  gl.enable(gl.DEPTH_TEST);
+}
+
+function drawGemBlended(timeMs, model, mirror) {
+  useEffect(effectPrograms.gem, timeMs, model, mirror);
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);     // matches the premultiplied output
+  gl.depthMask(false);                              // see-through surfaces don't hide what's behind them
+  gl.enable(gl.CULL_FACE);
+  gl.cullFace(mirror ? gl.BACK : gl.FRONT);         // far side of the stone first
   drawMesh(currentModel);
+  gl.cullFace(mirror ? gl.FRONT : gl.BACK);         // then the near side
+  drawMesh(currentModel);
+  gl.disable(gl.CULL_FACE);
+  gl.depthMask(true);
+  gl.disable(gl.BLEND);
+}
+
+function drawGems(timeMs, model, mirror) {
+  if (ui.gemOpacity >= 0.99) {                      // fully solid: the original path
+    useEffect(effectPrograms.gem, timeMs, model, mirror);
+    drawMesh(currentModel);
+  } else {
+    drawGemBlended(timeMs, model, mirror);
+  }
 }

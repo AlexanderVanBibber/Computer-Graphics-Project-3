@@ -1,6 +1,12 @@
 // controls.js — builds the control panel and keeps current values in `ui`.
 export const ui = {};
 
+const registry = [];
+let buildingTab = 'tab1';                 // set at the start of each build function
+const NO_RANDOM = new Set(['planeY']);    // controls that should never be randomized
+
+function register(entry) { registry.push({ tab: buildingTab, ...entry }); }
+
 export function hexToRgb(hex) {
   const n = parseInt(hex.slice(1), 16);
   return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
@@ -36,6 +42,7 @@ function slider(parent, id, text, min, max, step, value) {
     out.textContent = input.value;
   });
   row(parent, text, input, out);
+  register({ id, kind: 'slider', el: input, min, max, step });
 }
 
 function color(parent, id, text, value) {
@@ -43,6 +50,7 @@ function color(parent, id, text, value) {
   const input = Object.assign(document.createElement('input'), { type: 'color', value });
   input.addEventListener('input', () => { ui[id] = hexToRgb(input.value); });
   row(parent, text, input).classList.add('wide');
+  register({ id, kind: 'color', el: input });
 }
 
 function checkbox(parent, id, text, checked) {
@@ -50,12 +58,14 @@ function checkbox(parent, id, text, checked) {
   const input = Object.assign(document.createElement('input'), { type: 'checkbox', checked });
   input.addEventListener('input', () => { ui[id] = input.checked; });
   row(parent, text, input).classList.add('wide');
+  register({ id, kind: 'checkbox', el: input });
 }
 
 function select(parent, id, text) {
   const sel = document.createElement('select');
   sel.id = id;
   row(parent, text, sel).classList.add('wide');
+  register({ id, kind: 'select', el: sel });
 }
 
 export function buildControls(container) {
@@ -125,6 +135,7 @@ function choice(parent, id, text, options, value) {
   sel.value = value;
   sel.addEventListener('change', () => { ui[id] = Number(sel.value); });
   row(parent, text, sel).classList.add('wide');
+  register({ id, kind: 'select', el: sel });
 }
 const BUILDERS = { slider, color, checkbox, choice };
 
@@ -231,8 +242,10 @@ export function buildTab2(container) {
 }
 
 export function buildTab3(container) {
+  buildingTab = 'tab3';
   let g = group(container, 'Stone');
   color(g, 'gemColor', 'Stone color', '#ffffff');
+  slider(g, 'gemOpacity', 'Opacity', 0.05, 1, 0.01, 1);
   slider(g, 'gemIOR', 'Refraction (IOR)', 1.2, 2.8, 0.01, 2.4);
   slider(g, 'gemDisp', 'Dispersion (fire)', 0, 0.12, 0.005, 0.04);
   slider(g, 'gemBounces', 'Internal bounces', 1, 3, 1, 2);
@@ -244,11 +257,11 @@ export function buildTab3(container) {
   slider(g, 'gemBright', 'Interior brightness', 0.3, 3, 0.01, 1.4);
   slider(g, 'gemPanel', 'Environment light', 0.5, 5, 0.05, 2.5);
   slider(g, 'gemEnvRot', 'Environment rotation °', 0, 360, 1, 0);
-  checkbox(g, 'gemEnvSpin', 'Spin environment', false);
+  ui.gemEnvSpin = true;
   slider(g, 'gemGlint', 'Light glints', 0, 2, 0.01, 0.6);
 
   g = group(container, 'Reflective plane');
-  checkbox(g, 'planeOn', 'Show plane', true);
+  ui.planeOn = true;
   slider(g, 'planeY', 'Height', -1.5, 0.5, 0.01, -1.05);
   color(g, 'planeColor', 'Floor color', '#10131c');
   slider(g, 'planeReflect', 'Reflectivity', 0, 1, 0.01, 0.7);
@@ -262,4 +275,51 @@ export function buildTab3(container) {
   slider(g, 'ltBright', 'Brightness', 0, 6, 0.05, 2.5);
   slider(g, 'ltHue', 'Hue shift', 0, 1, 0.01, 0);
   slider(g, 'ltTwinkle', 'Twinkle', 0, 1, 0.01, 0.4);
+
+  g = group(container, 'Background');
+  choice(g, 'bgMode', 'Style',
+    [[0, 'Studio (what gems reflect)'], [1, 'Gradient'], [2, 'Solid color']], 0);
+  color(g, 'bgTop', 'Top color', '#1b2a49');
+  color(g, 'bgBottom', 'Bottom / solid color', '#05060a');
+  slider(g, 'bgBright', 'Brightness', 0, 2, 0.01, 1);
+}
+
+function decimals(step) {
+  const s = String(step);
+  return s.includes('.') ? s.split('.')[1].length : 0;
+}
+
+// Random but pleasant: avoids near-black and near-white colors
+function randomColorHex() {
+  const h = Math.random(), s = 0.5 + 0.5 * Math.random(), l = 0.35 + 0.4 * Math.random();
+  const f = (n) => {
+    const k = (n + h * 12) % 12;
+    const a = s * Math.min(l, 1 - l);
+    return l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+  };
+  return '#' + [f(0), f(8), f(4)]
+    .map((x) => Math.round(x * 255).toString(16).padStart(2, '0')).join('');
+}
+
+export function randomizeControls(tab) {
+  for (const c of registry) {
+    if (c.tab !== tab || NO_RANDOM.has(c.id)) continue;
+    if (c.el.closest('fieldset[hidden]')) continue;
+    let event = 'input';
+
+    if (c.kind === 'slider') {
+      const steps = Math.round((c.max - c.min) / c.step);
+      const v = c.min + Math.round(Math.random() * steps) * c.step;   // always on the slider's own grid
+      c.el.value = v.toFixed(decimals(c.step));
+    } else if (c.kind === 'color') {
+      c.el.value = randomColorHex();
+    } else if (c.kind === 'checkbox') {
+      c.el.checked = Math.random() < 0.5;
+    } else if (c.kind === 'select') {
+      if (!c.el.options.length) continue;
+      c.el.selectedIndex = Math.floor(Math.random() * c.el.options.length);
+      event = 'change';
+    }
+    c.el.dispatchEvent(new Event(event));      // runs the control's own handler, which updates `ui` and the readout
+  }
 }

@@ -17,6 +17,11 @@ uniform float uPlaneY;        // floor height
 uniform vec3  uPlaneColor;
 uniform float uPlaneReflect;  // 0..1 mirror strength
 
+uniform float uBgMode;     // 0 = studio (what the gems reflect), 1 = gradient, 2 = solid color
+uniform vec3  uBgTop;
+uniform vec3  uBgBottom;
+uniform float uBgBright;
+
 vec3 hsv2rgb(vec3 c) {
   vec4 K = vec4(1.0, 2.0 / 3.0, 1.0 / 3.0, 3.0);
   vec3 p = abs(fract(c.xxx + K.xyz) * 6.0 - K.www);
@@ -82,6 +87,13 @@ vec3 envMap(vec3 d) {
     col += ltColor(i) * 2.0 * smoothstep(cs, mix(cs, 1.0, 0.4), dot(d, ltDir(i)));
   }
   return col;
+}
+
+// What the camera sees where nothing else is drawn. The result is display-ready.
+vec3 bgColor(vec3 dir) {
+  if (uBgMode < 0.5) return 1.0 - exp(-1.6 * envMap(dir) * uBgBright);
+  if (uBgMode < 1.5) return mix(uBgBottom, uBgTop, smoothstep(-0.4, 0.6, dir.y)) * uBgBright;
+  return uBgBottom * uBgBright;
 }
 
 // What the floor looks like where a ray travelling along `dir` hits it at `hit`
