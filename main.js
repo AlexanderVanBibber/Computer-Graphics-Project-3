@@ -1,17 +1,12 @@
-// main.js — STUDENT FILE. Loads a model and its texture, then draws it every frame.
-//
-// Read this file top to bottom: main() runs the startup steps in order,
-// loadModel() shows how we wait for files, and render() draws one frame.
-
 import { parseOBJ } from './obj-loader.js';
+
 import {
   loadText, loadImage, showError, getWebGL2Context, resizeCanvasToDisplaySize,
   createProgram, getUniforms, createAttributeBuffer, createIndexBuffer, createTexture,
   OrbitCamera,
 } from './helpers.js';
 
-import { ui, buildControls, buildTab2, buildTab3, setupTabs, activeTab,
-         hexToRgb, randomizeControls } from './controls.js';
+import { ui, buildControls, buildTab2, buildTab3, setupTabs, activeTab, randomizeControls } from './controls.js';
 
 const { mat3, mat4, vec3 } = glMatrix;
 
@@ -34,17 +29,11 @@ const TEXTURES = {
 const ATTRIB = { position: 0, normal: 1, texCoord: 2, bary: 3, extra: 4, triIds: 5 };
 
 const BACKGROUND_COLOR = [0.15, 0.15, 0.17, 1.0];
-const FALLBACK_COLOR = [1.0, 0.0, 1.0]; // magenta = "no texture coordinates"
 const FIELD_OF_VIEW = (45 * Math.PI) / 180;
 
 // A float has about 7 significant digits. If time grew forever, animations in
 // the shader would get choppy after a few hours, so we wrap it around instead.
 const TIME_WRAP_SECONDS = 1000;
-
-const COMMON = ['uModel', 'uView', 'uProjection', 'uNormalMatrix', 'uTime', 'uCameraPos',
-                'uTexture', 'uTexture2', 'uBlend', 'uHasTexture', 'uFallbackColor'];
-
-let currentEffectName = 'standard';
 
 // -----------------------------------------------------------------------------
 // State shared between the functions below
@@ -89,10 +78,8 @@ const dirToward = (azDeg, elDeg) => {
   return [Math.cos(e) * Math.sin(a), Math.sin(e), Math.cos(e) * Math.cos(a)];
 };
 
-// Colors are vec3 in the shader. Everything else (numbers, checkboxes, choices) is a float.
-// Declare ints and bools as `uniform float` too, and use int(uBands), (uAnimate > 0.5), etc.
-const EFFECTS = {
-  standard: {            // your existing basic.frag, with the gem uniforms
+const EFFECTS = { //Big list of effects
+  standard: {
     frag: 'shaders/basic.frag', useCommon: false,
     params: { uGem: () => (ui.gemOn ? 1 : 0), uIOR: 'ior', uDispersion: 'dispersion',
               uFlatShading: () => (ui.gemOn && ui.flat ? 1 : 0) },
@@ -136,7 +123,7 @@ const EFFECTS = {
 
 const effectPrograms = {};
 
-async function initEffects(vertexSource) {
+async function initEffects(vertexSource) { //Load shader programs
   const common = await loadText('shaders/common.glsl');
   await Promise.all(Object.entries(EFFECTS).map(async ([name, e]) => {
     try {
@@ -155,7 +142,7 @@ async function initEffects(vertexSource) {
   }));
 }
 
-function getActiveEffect() {
+function getActiveEffect() { //Switch tabs
   const name = activeTab === 'tab2' ? ui.effect
              : activeTab === 'tab3' ? 'gem'
              : 'standard';
@@ -165,7 +152,7 @@ function getActiveEffect() {
 function setEffectUniforms(fx) {
   for (const [name, src] of Object.entries(fx.params)) {
     const loc = fx.u[name];
-    if (loc == null) continue;                                  // shader doesn't use it
+    if (loc == null) continue;
     const v = typeof src === 'function' ? src() : ui[src];
     if (Array.isArray(v)) {
       ({ 2: gl.uniform2fv, 3: gl.uniform3fv, 4: gl.uniform4fv })[v.length].call(gl, loc, v);
@@ -175,9 +162,7 @@ function setEffectUniforms(fx) {
   }
 }
 
-// Is the point under the cursor on the model? Casts a ray through the pixel and
-// tests it against the model's bounding box.
-function clickHitsModel(clientX, clientY) {
+function clickHitsModel(clientX, clientY) { //This detects a click on the model for the gem shader display
   if (!currentModel || !currentModel.bounds) return false;
   const rect = gl.canvas.getBoundingClientRect();
   const x = ((clientX - rect.left) / rect.width) * 2 - 1;
@@ -208,9 +193,7 @@ function clickHitsModel(clientX, clientY) {
   return true;
 }
 
-// A click is a quick press and release with almost no movement. Anything else
-// is an orbit/pan drag and is left to the camera.
-function setupClickToRandomize(canvas) {
+function setupClickToRandomize(canvas) { //This makes sure a click is a click and not a click and hold for panning
   let down = null;
   canvas.addEventListener('pointerdown', (e) => {
     down = { x: e.clientX, y: e.clientY, t: performance.now(), ok: e.button === 0 && !e.shiftKey };
@@ -225,9 +208,6 @@ function setupClickToRandomize(canvas) {
   });
 }
 
-// -----------------------------------------------------------------------------
-// Startup
-// -----------------------------------------------------------------------------
 
 // main() is async, so any error inside it becomes a rejected Promise.
 // .catch(showError) puts that error on the page instead of failing silently.
@@ -252,7 +232,7 @@ async function main() {
   // with a missing texture (the classic "black model" bug).
   const modelSelect = document.getElementById('model-select');
 
-  buildControls(document.getElementById('controls'));
+  buildControls(document.getElementById('controls')); //Build out the controls palette
   buildTab2(document.getElementById('controls-2'));
   buildTab3(document.getElementById('controls-3'));
   setupTabs();
@@ -260,11 +240,11 @@ async function main() {
   const panel = document.getElementById('panel');
   const toggle = document.getElementById('toggle-panel');
 
-  function setControlsHidden(hidden) {
+  function setControlsHidden(hidden) { //Hide/show the controls pallete
     panel.hidden = hidden;
     toggle.textContent = hidden ? 'Show controls' : 'Hide controls';
   }
-  
+
   toggle.addEventListener('click', () => setControlsHidden(!panel.hidden));
   window.addEventListener('keydown', (e) => {
     const typing = /INPUT|SELECT|TEXTAREA/.test(e.target.tagName);   // don't hijack keys used by a focused control
@@ -283,7 +263,6 @@ async function main() {
   texASelect.addEventListener('change', async () => { textureA = await getTexture(texASelect.value); });
   texBSelect.addEventListener('change', async () => { textureB = await getTexture(texBSelect.value); });
 
-  // Optional: upload your own image as texture B
   document.getElementById('tex-upload').addEventListener('change', (e) => {
     const file = e.target.files[0];
     if (!file) return;
@@ -301,13 +280,11 @@ async function main() {
   });
   document.getElementById('reset-view').addEventListener('click', () => camera.reset());
 
-  // TODO (UI controls): connect your light controls in index.html here.
-
   // Step 4: everything is ready, so start drawing.
   requestAnimationFrame(render);
 }
 
-function expandMesh(mesh) {
+function expandMesh(mesh) { //This function is needed for some of the unusual effects that require triangle information to work
   const idx = mesh.indices, n = idx.length, V = mesh.positions.length / 3;
   const P = new Float32Array(n * 3), N = new Float32Array(n * 3), UV = new Float32Array(n * 2);
   const B = new Float32Array(n * 3), X = new Float32Array(n * 4), T = new Float32Array(n * 3);
@@ -350,7 +327,7 @@ function expandMesh(mesh) {
            indices: Uint32Array.from({ length: n }, (_, i) => i), hasUVs: mesh.hasUVs };
 }
 
-function makePlaneMesh(S) {
+function makePlaneMesh(S) { //Define the plane for the gem shader display
   return {
     positions: new Float32Array([-S, 0, -S,  S, 0, -S,  S, 0, S,  -S, 0, S]),
     normals:   new Float32Array([0, 1, 0,  0, 1, 0,  0, 1, 0,  0, 1, 0]),

@@ -1,4 +1,5 @@
 // controls.js — builds the control panel and keeps current values in `ui`.
+//I asked Claude to do most of this
 export const ui = {};
 
 const registry = [];
